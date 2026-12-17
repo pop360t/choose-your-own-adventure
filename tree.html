@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Rogue Planet Botanist — Full Outcome Tree</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 28px 36px;
+      background: #141413;
+      color: #e6e4de;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    svg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+    text {
+      font-family: system-ui, -apple-system, sans-serif;
+      dominant-baseline: central;
+    }
+    .col-hdr {
+      font-size: 11px;
+      font-weight: 700;
+      fill: #8d8b84;
+      letter-spacing: 0.06em;
+    }
+    .node-box {
+      fill: #3b3a36;
+      stroke: #75726a;
+      stroke-width: 1.2;
+    }
+    .node-label {
+      font-size: 13px;
+      font-weight: 500;
+      fill: #f0eee8;
+      text-anchor: middle;
+    }
+    .code-label {
+      font-size: 13px;
+      font-weight: 700;
+      fill: #f5f3ed;
+      text-anchor: middle;
+    }
+    .conn {
+      fill: none;
+      stroke: #7a776f;
+      stroke-width: 1.1;
+    }
+    .arrow-line {
+      stroke: #8e8b82;
+      stroke-width: 1.2;
+    }
+    .legend-text {
+      font-size: 13px;
+      fill: #d8d5cd;
+    }
+  </style>
+</head>
+<body>
+  <svg id="tree" viewBox="0 0 1120 2690" width="1120" height="2690">
+    <defs>
+      <marker id="arr" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 1 L 7 4 L 0 7 z" fill="#8e8b82" />
+      </marker>
+    </defs>
+
+    <!-- Column Headers -->
+    <text x="125" y="22" class="col-hdr" text-anchor="middle">ACT I: POWER</text>
+    <text x="355" y="22" class="col-hdr" text-anchor="middle">ACT II: CROPS</text>
+    <text x="710" y="22" class="col-hdr" text-anchor="middle">ACT III: TREMOR (1 → 2 → 3 → 4)</text>
+  </svg>
+
+  <script>
+    const POWERS = [
+      { id: "GEOTHERMAL", label: "Geothermal" },
+      { id: "UV_ARRAY",   label: "UV array" },
+      { id: "BATTERY",    label: "Battery" },
+      { id: "HYBRID",     label: "Hybrid grid" },
+      { id: "OVERCLOCK",  label: "Overclock" },
+    ];
+
+    const CROPS = [
+      { id: "GREENS", label: "Greens" },
+      { id: "FUNGI",  label: "Fungi" },
+      { id: "SEEDS",  label: "Seeds" },
+      { id: "MIST",   label: "Mist" },
+      { id: "SPLICE", label: "Gene-splice" },
+    ];
+
+    const RESPONSES = [1, 2, 3, 4];
+
+    const CODE_MAP = {
+      CHRONO_BLOOM:    "CB",
+      SOLAR_CATHEDRAL: "SC",
+      CRYO_MYCELIUM:   "CM",
+      DORMANT_ARK:     "DA",
+      VENT_RUPTURE:    "VR",
+      FROST_LOCK:      "FL",
+    };
+
+    const PAIR_STYLE = {
+      CB: { fill: "#2a5214", stroke: "#4c8c26" },
+      SC: { fill: "#2a5214", stroke: "#4c8c26" },
+      CM: { fill: "#6e4709", stroke: "#a86f12" },
+      DA: { fill: "#6e4709", stroke: "#a86f12" },
+      VR: { fill: "#691d1d", stroke: "#a83232" },
+      FL: { fill: "#691d1d", stroke: "#a83232" },
+    };
+
+    function findConflict(power, crop, response) {
+      if (response === 3 && power !== "GEOTHERMAL") return "FROST_LOCK";
+      if (response === 2 && power === "HYBRID") return "VENT_RUPTURE";
+      if (response === 2 && power === "GEOTHERMAL" && crop !== "FUNGI") return "VENT_RUPTURE";
+      if (crop === "MIST" && response === 1) return "FROST_LOCK";
+      if (crop === "MIST" && power === "BATTERY") return "FROST_LOCK";
+      if (power === "BATTERY" && crop === "GREENS") {
+        return response === 1 ? "FROST_LOCK" : "VENT_RUPTURE";
+      }
+      if (power === "BATTERY" && crop === "SEEDS" && response === 2) return "FROST_LOCK";
+      if (power === "UV_ARRAY" && crop === "GREENS" && response === 1) return "FROST_LOCK";
+      if (power === "UV_ARRAY" && crop === "FUNGI" && response === 2) return "FROST_LOCK";
+      return null;
+    }
+
+    function decideOutcome(power, crop, response) {
+      if (response === 4) {
+        return ["GEOTHERMAL", "OVERCLOCK", "HYBRID"].includes(power)
+          ? "VENT_RUPTURE"
+          : "FROST_LOCK";
+      }
+      if (power === "OVERCLOCK") {
+        return response === 1 ? "FROST_LOCK" : "VENT_RUPTURE";
+      }
+      if (crop === "SPLICE") {
+        if (power === "GEOTHERMAL") return "VENT_RUPTURE";
+        if (power === "UV_ARRAY") return "FROST_LOCK";
+        return response === 1 ? "FROST_LOCK" : "VENT_RUPTURE";
+      }
+      const conflict = findConflict(power, crop, response);
+      if (conflict) return conflict;
+
+      if (crop === "GREENS") return "CHRONO_BLOOM";
+      if (crop === "MIST") return power === "GEOTHERMAL" ? "CHRONO_BLOOM" : "SOLAR_CATHEDRAL";
+      if (crop === "FUNGI") return response === 1 ? "DORMANT_ARK" : "CRYO_MYCELIUM";
+      return power === "BATTERY" ? "DORMANT_ARK" : "SOLAR_CATHEDRAL";
+    }
+
+    const svg = document.getElementById("tree");
+    const ns = "http://www.w3.org/2000/svg";
+
+    function el(tag, attrs = {}) {
+      const node = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      return node;
+    }
+
+    const rowH = 24;
+    const rowGap = 6;
+    const stepY = rowH + rowGap; // 30px per leaf row
+    const cropGroupGap = 18;
+    const powerGroupGap = 28;
+
+    const pX = 50, pW = 150, pH = 34;
+    const cX = 290, cW = 130, cH = 24;
+    const cellW = 54, cellGap = 10, cellStartX = 560;
+    const hubX = 24;
+
+    let currentY = 48;
+    const allPowerCenters = [];
+
+    POWERS.forEach((power, pIdx) => {
+      const powerStartY = currentY;
+      const cropCenters = [];
+
+      CROPS.forEach((crop, cIdx) => {
+        const rowY = currentY;
+        const centerY = rowY + rowH / 2;
+        cropCenters.push(centerY);
+
+        // Crop box
+        svg.appendChild(el("rect", {
+          x: cX, y: rowY, width: cW, height: rowH, rx: 5, class: "node-box"
+        }));
+        const cTxt = el("text", { x: cX + cW / 2, y: centerY, class: "node-label" });
+        cTxt.textContent = crop.label;
+        svg.appendChild(cTxt);
+
+        // Arrow from crop box to first outcome tile
+        svg.appendChild(el("line", {
+          x1: cX + cW, y1: centerY,
+          x2: cellStartX - 8, y2: centerY,
+          class: "arrow-line",
+          "marker-end": "url(#arr)"
+        }));
+
+        // 4 Act III outcome tiles
+        RESPONSES.forEach((resp, rIdx) => {
+          const outcomeKey = decideOutcome(power.id, crop.id, resp);
+          const code = CODE_MAP[outcomeKey];
+          const palette = PAIR_STYLE[code];
+          const x = cellStartX + rIdx * (cellW + cellGap);
+
+          svg.appendChild(el("rect", {
+            x, y: rowY, width: cellW, height: rowH, rx: 5,
+            fill: palette.fill, stroke: palette.stroke, "stroke-width": 1.2
+          }));
+          const t = el("text", { x: x + cellW / 2, y: centerY, class: "code-label" });
+          t.textContent = code;
+          svg.appendChild(t);
+        });
+
+        currentY += stepY;
+        if (cIdx < CROPS.length - 1) currentY += cropGroupGap;
+      });
+
+      const powerEndY = currentY - rowGap;
+      const powerCenterY = (powerStartY + powerEndY) / 2;
+      allPowerCenters.push(powerCenterY);
+
+      // Branch lines from Power box to each Crop box
+      cropCenters.forEach((cy) => {
+        svg.appendChild(el("path", {
+          d: `M ${pX + pW} ${powerCenterY} L ${cX} ${cy}`,
+          class: "conn"
+        }));
+      });
+
+      // Power box
+      svg.appendChild(el("rect", {
+        x: pX, y: powerCenterY - pH / 2, width: pW, height: pH, rx: 6, class: "node-box"
+      }));
+      const pTxt = el("text", { x: pX + pW / 2, y: powerCenterY, class: "node-label" });
+      pTxt.textContent = power.label;
+      svg.appendChild(pTxt);
+
+      // Trunk line from left start hub
+      svg.appendChild(el("path", {
+        d: `M ${hubX} 48 L ${hubX} ${powerCenterY} L ${pX} ${powerCenterY}`,
+        class: "conn"
+      }));
+
+      if (pIdx < POWERS.length - 1) currentY += powerGroupGap;
+    });
+
+    // Root hub circle
+    svg.appendChild(el("circle", {
+      cx: hubX, cy: 48, r: 5, fill: "#d8d5cd"
+    }));
+
+    // Legend at bottom
+    const legY = currentY + 28;
+    const legendItems = [
+      { code: "CB", label: "Pair 1: CB, SC" },
+      { code: "CM", label: "Pair 2: CM, DA" },
+      { code: "VR", label: "Pair 3: VR, FL" },
+    ];
+    legendItems.forEach((item, idx) => {
+      const lx = 140 + idx * 240;
+      const st = PAIR_STYLE[item.code];
+      svg.appendChild(el("rect", {
+        x: lx, y: legY - 11, width: 22, height: 22, rx: 4,
+        fill: st.fill, stroke: st.stroke, "stroke-width": 1.2
+      }));
+      const lbl = el("text", { x: lx + 32, y: legY, class: "legend-text" });
+      lbl.textContent = item.label;
+      svg.appendChild(lbl);
+    });
+
+    const totalHeight = legY + 34;
+    svg.setAttribute("viewBox", `0 0 1120 ${totalHeight}`);
+    svg.setAttribute("height", totalHeight);
+  </script>
+</body>
+</html>
